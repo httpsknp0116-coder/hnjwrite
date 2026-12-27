@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Honey_Joon — Digital Scrapbook</title>
+
+  <!-- Google Fonts: Inter & Prompt (for crisp Thai typography) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pastelBlue: {
+              50: '#f4f9ff',
+              100: '#e6f2ff',
+              200: '#cfe5ff',
+              300: '#b3d4fc',
+              400: '#8abef8',
+              500: '#5b9ef0',
+              600: '#3f80d4',
+              700: '#2e63ab',
+            },
+            pastelPink: {
+              50: '#fff5f9',
+              100: '#ffeaf3',
+              200: '#ffd6e7',
+              300: '#ffb8d6',
+              400: '#ff8fbe',
+            },
+            cream: '#fffdf8',
+            ink: '#344256',
+            inkSoft: '#6a7c93',
+          },
+          fontFamily: {
+            sans: ['Prompt', 'Inter', 'system-ui', 'sans-serif'],
+            display: ['Inter', 'Prompt', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons (SVG via CDN) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* Soft pastel striped scrapbook background */
+    body {
+      font-family: 'Prompt', 'Inter', sans-serif;
+      color: #344256;
+      background-color: #e6f2ff;
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          rgba(207, 229, 255, 0.55) 0px,
+          rgba(207, 229, 255, 0.55) 26px,
+          rgba(255, 255, 255, 0.45) 26px,
+          rgba(255, 255, 255, 0.45) 52px
+        );
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Cream white grid paper surface */
+    .paper-surface {
+      background-color: #fffdf8;
+      background-image:
+        linear-gradient(to right, rgba(179, 212, 252, 0.24) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(179, 212, 252, 0.24) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 3D Book Perspective & Page Flip Animation */
+    .book-stage {
+      perspective: 2200px;
+    }
+
+    .book-spread {
+      transform-style: preserve-3d;
+      transform-origin: center center;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+
+    .book-spread.flip-out-next {
+      transform: rotateY(-18deg) scale(0.97) translateX(-16px);
+      opacity: 0;
+    }
+
+    .book-spread.flip-out-prev {
+      transform: rotateY(18deg) scale(0.97) translateX(16px);
+      opacity: 0;
+    }
+
+    .book-spread.flip-in-next {
+      animation: flipInNext 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .book-spread.flip-in-prev {
+      animation: flipInPrev 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes flipInNext {
+      0% { transform: rotateY(18deg) scale(0.97) translateX(16px); opacity: 0; }
+      100% { transform: rotateY(0deg) scale(1) translateX(0); opacity: 1; }
+    }
+
+    @keyframes flipInPrev {
+      0% { transform: rotateY(-18deg) scale(0.97) translateX(-16px); opacity: 0; }
+      100% { transform: rotateY(0deg) scale(1) translateX(0); opacity: 1; }
+    }
+
+    /* Subtle page shadows */
+    .spread-shadow-left {
+      box-shadow: inset -18px 0 28px -20px rgba(91, 158, 240, 0.32);
+    }
+
+    .spread-shadow-right {
+      box-shadow: inset 18px 0 28px -20px rgba(91, 158, 240, 0.32);
+    }
+
+    /* Metallic Spiral Binding */
+    .spiral-column {
+      width: 38px;
+      background: linear-gradient(90deg, rgba(179,212,252,0.12), rgba(140,175,215,0.22), rgba(179,212,252,0.12));
+    }
+
+    .spiral-ring {
+      position: relative;
+      height: 16px;
+      width: 36px;
+      margin: 12px auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .spiral-ring::before,
+    .spiral-ring::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #4e6480;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      z-index: 1;
+    }
+
+    .spiral-wire {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 8px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #ffffff 0%, #dce7f3 38%, #8ea4bf 78%, #d6e4f2 100%);
+      box-shadow: 0 2px 4px rgba(52, 66, 86, 0.28);
+      z-index: 2;
+    }
+
+    /* Spinning vinyl disc animation */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-playing {
+      animation: spinSlow 5.5s linear infinite;
+    }
+
+    /* Clean scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f4f9ff;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #b3d4fc;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #8abef8;
+    }
+
+    /* Floating cute sticker accent badges (non-intrusive SVG) */
+    .sticker-badge {
+      pointer-events: none;
+      filter: drop-shadow(0 4px 8px rgba(91, 158, 240, 0.16));
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-pastelPink-200 selection:text-ink">
+
+  <!-- Hidden real media element for ImageKit .mov background music auto-play -->
+  <video
+    id="bgMediaPlayer"
+    src="https://ik.imagekit.io/aucxkqruo/v0f025gc0000cctdv3bc77ubgkikt57g.mov"
+    loop
+    playsinline
+    preload="auto"
+    class="hidden"
+  ></video>
+
+  <!-- Cute floating pill shown when browser blocks unmuted auto-play -->
+  <button
+    id="autoplayUnlockPill"
+    type="button"
+    class="hidden fixed bottom-5 left-5 z-50 items-center gap-2 px-4 py-2.5 rounded-full bg-white/95 backdrop-blur-md border-2 border-pastelPink-200 shadow-lg text-xs font-semibold text-ink hover:bg-pastelPink-50 transition animate-bounce"
+  >
+    <span class="w-6 h-6 rounded-full bg-pastelPink-200 text-pink-700 flex items-center justify-center">
+      <i data-lucide="music" class="w-3.5 h-3.5"></i>
+    </span>
+    <span>แตะเพื่อเปิดเพลง</span>
+  </button>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    class="fixed top-20 right-4 z-[70] pointer-events-none opacity-0 translate-y-2 transition-all duration-300 max-w-xs"
+  >
+    <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/95 backdrop-blur-md border border-pastelBlue-300 shadow-lg text-xs font-semibold text-ink">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-pastelBlue-500 shrink-0"></i>
+      <span id="toastText">บันทึกเรียบร้อยแล้ว</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 w-full bg-white/80 backdrop-blur-md border-b border-pastelBlue-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-2.5">
+      <!-- Brand -->
+      <div class="flex items-center justify-between w-full lg:w-auto gap-3">
+        <button type="button" onclick="goToPage(0)" class="flex items-center gap-2.5 group">
+          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-pastelBlue-200 via-pastelBlue-100 to-pastelPink-200 border border-white shadow-sm flex items-center justify-center text-ink group-hover:scale-105 transition">
+            <i data-lucide="book-heart" class="w-5 h-5 text-pastelBlue-600"></i>
+          </span>
+          <div class="text-left leading-tight">
+            <div class="font-display font-bold text-base sm:text-lg tracking-wide text-ink">HYDRXNGEA.9</div>
+            <div class="text-[10px] text-inkSoft font-medium">Digital Scrapbook Notebook</div>
+          </div>
+        </button>
+
+        <!-- Mobile Admin Button -->
+        <button
+          type="button"
+          onclick="openAdminEntry()"
+          class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-pastelPink-100 hover:bg-pastelPink-200 border border-pastelPink-200 text-pink-700 text-xs font-semibold shadow-sm transition"
+        >
+          <i id="adminIconMobile" data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span id="adminLabelMobile">หลังบ้าน</span>
+        </button>
+      </div>
+
+      <!-- Page Tabs -->
+      <nav class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full pb-1 lg:pb-0 no-scrollbar" aria-label="หน้าหนังสือ">
+        <button type="button" data-nav="0" onclick="goToPage(0)" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i> 1. หน้าแรก
+        </button>
+        <button type="button" data-nav="1" onclick="goToPage(1)" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i> 2. ผลงานทั้งหมด
+        </button>
+        <button type="button" data-nav="2" onclick="goToPage(2)" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="trophy" class="w-3.5 h-3.5"></i> 3. แรงค์/โหวต/รีวิว
+        </button>
+        <button type="button" data-nav="3" onclick="goToPage(3)" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 4. ป้ายยาฟิค
+        </button>
+        <button type="button" data-nav="4" onclick="goToPage(4)" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> 5. ตารางอัปฟิค
+        </button>
+      </nav>
+
+      <!-- Music Player + Desktop Admin Button -->
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+        <div class="flex items-center gap-2 bg-pastelBlue-50/90 px-2.5 py-1 rounded-full border border-pastelBlue-200 shadow-inner">
+          <div id="musicDisc" class="w-7 h-7 rounded-full bg-gradient-to-br from-pastelBlue-300 via-white to-pastelPink-200 flex items-center justify-center border border-white shadow-sm shrink-0">
+            <i data-lucide="disc-3" class="w-4 h-4 text-ink"></i>
+          </div>
+          <div class="leading-tight hidden sm:block">
+            <div class="text-[11px] font-semibold text-ink max-w-[110px] truncate">HYDRXNGEA.9 BGM</div>
+            <div id="musicStatusText" class="text-[9px] text-inkSoft">พร้อมเล่นเพลง</div>
+          </div>
+          <button id="playPauseBtn" type="button" title="เล่น/หยุดเพลง" class="p-1.5 rounded-full bg-pastelBlue-200 hover:bg-pastelBlue-300 text-ink transition">
+            <i id="playPauseIcon" data-lucide="play" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="muteBtn" type="button" title="ปิด/เปิดเสียง" class="p-1.5 rounded-full hover:bg-pastelBlue-100 text-inkSoft transition">
+            <i id="muteIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.6" class="w-14 accent-pastelBlue-500 cursor-pointer hidden md:block" aria-label="ระดับเสียง" />
+        </div>
+
+        <button
+          id="adminEntryBtn"
+          type="button"
+          onclick="openAdminEntry()"
+          class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-pastelPink-100 hover:bg-pastelPink-200 border border-pastelPink-200 text-pink-700 text-xs font-semibold shadow-sm transition"
+        >
+          <i id="adminEntryIcon" data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span id="adminEntryLabel">หลังบ้าน</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3D Spiral Notebook Stage -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+    <div class="book-stage relative">
+      <!-- Outer pastel notebook cover frame -->
+      <div class="rounded-[28px] sm:rounded-[34px] p-2 sm:p-3 bg-gradient-to-br from-pastelBlue-200 via-pastelBlue-100 to-pastelPink-100 shadow-2xl border border-white/80">
+        <!-- Dynamic 3D Page Spread -->
+        <div id="bookSpread" class="book-spread rounded-[22px] sm:rounded-[26px] overflow-hidden bg-cream border border-pastelBlue-200/80 shadow-inner min-h-[620px]">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Bottom Page Controls -->
+      <div class="mt-4 flex items-center justify-between gap-3 px-2">
+        <button
+          type="button"
+          id="prevPageBtn"
+          onclick="prevPage()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/90 hover:bg-pastelBlue-100 border border-pastelBlue-200 text-ink text-xs font-semibold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <i data-lucide="chevron-left" class="w-4 h-4"></i> หน้าก่อนหน้า
+        </button>
+
+        <div class="text-xs font-semibold text-inkSoft bg-white/80 px-4 py-1.5 rounded-full border border-pastelBlue-200 shadow-sm">
+          หน้าที่ <span id="pageIndicator" class="text-pastelBlue-600">1</span> / 5
+        </div>
+
+        <button
+          type="button"
+          id="nextPageBtn"
+          onclick="nextPage()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/90 hover:bg-pastelBlue-100 border border-pastelBlue-200 text-ink text-xs font-semibold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          หน้าถัดไป <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Generic Reusable Modal -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-2xl max-h-[90vh] flex flex-col bg-cream rounded-3xl border-2 border-pastelBlue-200 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-pastelBlue-100 via-white to-pastelPink-100 border-b border-pastelBlue-200">
+        <h3 id="modalTitle" class="text-sm sm:text-base font-bold text-ink flex items-center gap-2"></h3>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-full hover:bg-white text-inkSoft hover:text-ink transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, GOOGLE DRIVE URL CONVERTER & DEFAULT DATA
+    // =========================================================================
+    const STORAGE_KEY = 'hydrxngea9_scrapbook_v3';
+    const SUPA_CFG_KEY = 'hydrxngea9_supabase_cfg_v1';
+    const DEFAULT_MUSIC_URL = 'https://ik.imagekit.io/aucxkqruo/v0f025gc0000cctdv3bc77ubgkikt57g.mov';
+    const LOCAL_ADMIN_PASS = 'hydrxngea9';
+
+    // Convert Google Drive share links into direct embeddable image URLs
+    function convertDriveUrl(url = '') {
+      if (!url) return '';
+      const trimmed = String(url).trim();
+      if (trimmed.startsWith('data:image/')) return trimmed;
+      const matchFile = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (matchFile && matchFile[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchFile[1]}`;
+      }
+      const matchOpen = trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      if (matchOpen && matchOpen[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchOpen[1]}`;
+      }
+      const matchUc = trimmed.match(/drive\.google\.com\/uc\?.*id=([a-zA-Z0-9_-]+)/);
+      if (matchUc && matchUc[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchUc[1]}`;
+      }
+      return trimmed;
+    }
+
+    // Minimalist SVG Sticker Accents (ballet bunny, vinyl record, strawberry cake, ribbon bow, pearl heart, piano bunny)
+    const STICKERS = {
+      bow: `<svg viewBox="0 0 80 50" class="w-14 h-9 sticker-badge" fill="none">
+        <path d="M40 25C28 8 8 10 10 26C12 40 28 38 40 25Z" fill="#ffd6e7" stroke="#f6adc9" stroke-width="2"/>
+        <path d="M40 25C52 8 72 10 70 26C68 40 52 38 40 25Z" fill="#ffd6e7" stroke="#f6adc9" stroke-width="2"/>
+        <path d="M36 29L24 46M44 29L56 46" stroke="#b3d4fc" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="40" cy="25" r="7" fill="#fffdf8" stroke="#f6adc9" stroke-width="2"/>
+      </svg>`,
+      heart: `<svg viewBox="0 0 64 60" class="w-11 h-10 sticker-badge" fill="none">
+        <path d="M32 52C32 52 8 36 8 19C8 11 14 6 21 6C26 6 30 9 32 13C34 9 38 6 43 6C50 6 56 11 56 19C56 36 32 52 32 52Z" fill="#ffd6e7" stroke="#fffdf8" stroke-width="3"/>
+        <circle cx="20" cy="18" r="2.5" fill="#fffdf8"/>
+        <circle cx="26" cy="14" r="2" fill="#fffdf8"/>
+        <circle cx="44" cy="18" r="2.5" fill="#fffdf8"/>
+      </svg>`,
+      vinyl: `<svg viewBox="0 0 64 64" class="w-11 h-11 sticker-badge" fill="none">
+        <circle cx="32" cy="32" r="27" fill="#344256" stroke="#fffdf8" stroke-width="3"/>
+        <circle cx="32" cy="32" r="20" stroke="#6a7c93" stroke-width="1" stroke-dasharray="6 4"/>
+        <circle cx="32" cy="32" r="11" fill="#ffd6e7"/>
+        <circle cx="32" cy="32" r="3" fill="#fffdf8"/>
+      </svg>`,
+      cake: `<svg viewBox="0 0 64 64" class="w-11 h-11 sticker-badge" fill="none">
+        <rect x="12" y="28" width="40" height="24" rx="8" fill="#fff5f9" stroke="#f6adc9" stroke-width="2"/>
+        <path d="M12 36C18 42 26 30 32 36C38 42 46 30 52 36V28H12V36Z" fill="#ffd6e7"/>
+        <circle cx="32" cy="22" r="6" fill="#ff8fbe"/>
+        <path d="M32 16C34 12 38 11 39 11" stroke="#5b9ef0" stroke-width="2" stroke-linecap="round"/>
+      </svg>`,
+      bunny: `<svg viewBox="0 0 64 72" class="w-11 h-12 sticker-badge" fill="none">
+        <ellipse cx="23" cy="18" rx="6" ry="15" transform="rotate(-10 23 18)" fill="#fffdf8" stroke="#cfe5ff" stroke-width="2.5"/>
+        <ellipse cx="41" cy="18" rx="6" ry="15" transform="rotate(10 41 18)" fill="#fffdf8" stroke="#cfe5ff" stroke-width="2.5"/>
+        <circle cx="32" cy="40" r="18" fill="#fffdf8" stroke="#cfe5ff" stroke-width="2.5"/>
+        <circle cx="25" cy="39" r="2.2" fill="#344256"/>
+        <circle cx="39" cy="39" r="2.2" fill="#344256"/>
+        <ellipse cx="20" cy="44" rx="4" ry="2.2" fill="#ffd6e7"/>
+        <ellipse cx="44" cy="44" rx="4" ry="2.2" fill="#ffd6e7"/>
+        <path d="M29 44Q32 47 35 44" stroke="#344256" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M20 56Q32 66 44 56" fill="#ffd6e7"/>
+      </svg>`,
+      piano: `<svg viewBox="0 0 80 48" class="w-16 h-10 sticker-badge" fill="none">
+        <rect x="6" y="10" width="68" height="32" rx="8" fill="#fffdf8" stroke="#cfe5ff" stroke-width="2.5"/>
+        <line x1="20" y1="10" x2="20" y2="42" stroke="#cfe5ff" stroke-width="1.5"/>
+        <line x1="34" y1="10" x2="34" y2="42" stroke="#cfe5ff" stroke-width="1.5"/>
+        <line x1="48" y1="10" x2="48" y2="42" stroke="#cfe5ff" stroke-width="1.5"/>
+        <line x1="62" y1="10" x2="62" y2="42" stroke="#cfe5ff" stroke-width="1.5"/>
+        <rect x="16" y="10" width="8" height="18" rx="3" fill="#5b9ef0"/>
+        <rect x="30" y="10" width="8" height="18" rx="3" fill="#5b9ef0"/>
+        <rect x="58" y="10" width="8" height="18" rx="3" fill="#5b9ef0"/>
+      </svg>`
+    };
+
+    const STATUS_STYLES = {
+      'Coming soon': 'bg-pastelBlue-100 text-pastelBlue-700 border-pastelBlue-300',
+      'เปิดเรื่องแล้ว': 'bg-pastelPink-100 text-pink-700 border-pastelPink-300',
+      'กำลังอัป': 'bg-amber-50 text-amber-700 border-amber-200',
+      'จบแล้ว': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+
+    const DEFAULT_STATE = {
+      profile: {
+        penName: 'honeejoonie',
+        tagline: 'Writer BTS Fanfic Namjin ✨',
+        bio: 'ไรท์เตอร์ honeejoonie🐻📚✍️
+นักเขียนแฟนฟิคแชทในแอปREADAWRITE
+ยอดวิวออแกนิค ไม่ติดเหรียญ💯',
+        avatar: 'https://placehold.co/240x240/e6f2ff/344256?text=H.9',
+        musicUrl: DEFAULT_MUSIC_URL,
+        sheetUrl: 'https://docs.google.com/spreadsheets/',
+        socials: {
+          instagram: 'https://www.instagram.com/',
+          readawrite: 'https://www.readawrite.com/',
+          tiktok: 'https://www.tiktok.com/',
+          twitter: 'https://x.com/',
+          facebook: 'https://www.facebook.com/'
+        }
+      },
+      novels: [
+        {
+          id: 'n1',
+          title: 'Blue Hydrangea in Rain',
+          pairing: 'Feel Good / Drama',
+          status: 'กำลังอัป',
+          cover: 'https://placehold.co/400x300/cfe5ff/344256?text=Blue+Hydrangea',
+          synopsis: 'เรื่องราวของความสัมพันธ์ที่ค่อยๆ เติบโตท่ามกลางสายฝนและดอกไฮเดรนเยียสีฟ้าพาสเทล',
+          link: 'https://www.readawrite.com/',
+          votes: 124
+        },
+        {
+          id: 'n2',
+          title: '1 Million Bubble',
+          pairing: 'Slice of Life',
+          status: 'จบแล้ว',
+          cover: 'https://placehold.co/400x300/ffd6e7/344256?text=1M+Bubble',
+          synopsis: 'รวมเรื่องสั้นอบอุ่นหัวใจและมุกตลกเบาสมองที่อ่านได้ทุกเวลา',
+          link: 'https://www.readawrite.com/',
+          votes: 98
+        },
+        {
+          id: 'n3',
+          title: 'Midnight Vinyl Club',
+          pairing: 'Music / Romance',
+          status: 'เปิดเรื่องแล้ว',
+          cover: 'https://placehold.co/400x300/e6f2ff/344256?text=Vinyl+Club',
+          synopsis: 'ร้านแผ่นเสียงเล็กๆ ที่เปิดเฉพาะหลังเที่ยงคืน และลูกค้าประจำที่มักจะมาขอนั่งฟังเพลงเดิมๆ',
+          link: 'https://www.readawrite.com/',
+          votes: 67
+        },
+        {
+          id: 'n4',
+          title: 'Cloudy Sunday',
+          pairing: 'Coming of Age',
+          status: 'Coming soon',
+          cover: 'https://placehold.co/400x300/f4f9ff/344256?text=Cloudy+Sunday',
+          synopsis: 'เตรียมพบกับเรื่องราวใหม่เร็วๆ นี้ ฝากกดเข้าชั้นรอไว้ได้เลย',
+          link: 'https://www.readawrite.com/',
+          votes: 42
+        }
+      ],
+      schedules: [
+        { id: 's1', title: 'Blue Hydrangea in Rain', day: 'ทุกวันศุกร์ 20:00 น.', status: 'กำลังอัป' },
+        { id: 's2', title: 'Midnight Vinyl Club', day: 'วันเสาร์ 21:00 น.', status: 'เปิดเรื่องแล้ว' },
+        { id: 's3', title: 'Cloudy Sunday', day: 'เร็วๆ นี้', status: 'Coming soon' },
+        { id: 's4', title: '1 Million Bubble', day: 'อัปครบทุกตอนแล้ว', status: 'จบแล้ว' }
+      ],
+      events: [
+        {
+          id: 'e1',
+          title: 'กิจกรรมโหวตตอนพิเศษครบรอบ 1 ปี',
+          date: '1 - 15 เดือนหน้า',
+          detail: 'ร่วมโหวตเรื่องที่อยากให้ออกตอนพิเศษยาวๆ ได้ในบอร์ดแรงค์หน้านี้เลย'
+        }
+      ],
+      reviews: [
+        {
+          id: 'r1',
+          name: 'รีดเดอร์สายฟ้า',
+          novelTitle: 'Blue Hydrangea in Rain',
+          text: 'ภาษาละมุนมาก อ่านแล้วเหมือนนั่งจิบชาวันฝนตกเลยค่ะ รอตอนต่อไปนะคะ'
+        }
+      ],
+      recommendations: [
+        {
+          id: 'rec1',
+          title: 'Sky Full of Paper Planes',
+          author: 'ไรท์เตอร์สายลม',
+          cover: 'https://placehold.co/240x320/cfe5ff/344256?text=Paper+Planes',
+          review: 'ฟีลกู้ดมาก อ่านแล้วใจฟูสุดๆ แนะนำให้เก็บเข้าชั้นด่วน',
+          link: 'https://www.readawrite.com/'
+        }
+      ]
+    };
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function statusBadge(status) {
+      const cls = STATUS_STYLES[status] || 'bg-pastelBlue-50 text-ink border-pastelBlue-200';
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          profile: {
+            ...structuredClone(DEFAULT_STATE.profile),
+            ...(parsed.profile || {}),
+            socials: {
+              ...structuredClone(DEFAULT_STATE.profile.socials),
+              ...((parsed.profile && parsed.profile.socials) || {})
+            }
+          }
+        };
+      } catch (err) {
+        console.error('loadState error:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState(autoSync = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (autoSync && supabaseClient && isAdminAuthenticated && adminMode === 'supabase') {
+          pushToSupabase(true);
+        }
+      } catch (err) {
+        console.error('saveState error:', err);
+        showToast('บันทึกข้อมูลไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บ');
+      }
+    }
+
+    let state = loadState();
+    let currentPage = 0; // 0..4
+    let isFlipping = false;
+    let novelFilter = 'ทั้งหมด';
+
+    // =========================================================================
+    // 2. SUPABASE & ADMIN AUTH STATE
+    // =========================================================================
+    let supabaseClient = null;
+    let supabaseUser = null;
+    let isAdminAuthenticated = false;
+    let adminMode = 'local'; // 'local' | 'supabase'
+    let activeAdminTab = 'profile';
+
+    function getSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SUPA_CFG_KEY);
+        return raw ? JSON.parse(raw) : { url: '', anonKey: '' };
+      } catch {
+        return { url: '', anonKey: '' };
+      }
+    }
+
+    function saveSupabaseConfig(url, anonKey) {
+      localStorage.setItem(SUPA_CFG_KEY, JSON.stringify({ url: url.trim(), anonKey: anonKey.trim() }));
+      initSupabase();
+    }
+
+    async function initSupabase() {
+      const cfg = getSupabaseConfig();
+      if (cfg.url && cfg.anonKey && window.supabase && typeof window.supabase.createClient === 'function') {
+        try {
+          supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+          const { data: sess } = await supabaseClient.auth.getSession();
+          if (sess && sess.session && sess.session.user) {
+            supabaseUser = sess.session.user;
+            isAdminAuthenticated = true;
+            adminMode = 'supabase';
+          }
+          supabaseClient.auth.onAuthStateChange((_event, session) => {
+            if (session && session.user) {
+              supabaseUser = session.user;
+              isAdminAuthenticated = true;
+              adminMode = 'supabase';
+            } else if (adminMode === 'supabase') {
+              supabaseUser = null;
+              isAdminAuthenticated = false;
+            }
+            updateAdminBadge();
+          });
+          await pullFromSupabase(true);
+        } catch (err) {
+          console.error('Supabase init error:', err);
+          supabaseClient = null;
+        }
+      } else {
+        supabaseClient = null;
+      }
+      updateAdminBadge();
+    }
+
+    function updateAdminBadge() {
+      const labels = [document.getElementById('adminEntryLabel'), document.getElementById('adminLabelMobile')];
+      const icons = [document.getElementById('adminEntryIcon'), document.getElementById('adminIconMobile')];
+      labels.forEach(el => {
+        if (!el) return;
+        el.textContent = isAdminAuthenticated ? (adminMode === 'supabase' ? 'แอดมิน (Online)' : 'แอดมิน (Local)') : 'หลังบ้าน';
+      });
+      icons.forEach(el => {
+        if (!el) return;
+        el.setAttribute('data-lucide', isAdminAuthenticated ? 'shield-check' : 'shield');
+      });
+      lucide.createIcons();
+    }
+
+    async function pushToSupabase(silent = false) {
+      if (!supabaseClient) {
+        if (!silent) showToast('ยังไม่ได้เชื่อมต่อ Supabase');
+        return;
+      }
+      try {
+        const { error } = await supabaseClient
+          .from('site_data')
+          .upsert({ id: 'hydrxngea9_main', data: state, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+        if (error) throw error;
+        if (!silent) showToast('ซิงค์ข้อมูลขึ้น Supabase เรียบร้อยแล้ว');
+      } catch (err) {
+        console.error('pushToSupabase error:', err);
+        if (!silent) showToast('ซิงค์ขึ้น Supabase ไม่สำเร็จ: ' + (err.message || 'ตรวจสอบตาราง site_data'));
+      }
+    }
+
+    async function pullFromSupabase(silent = false) {
+      if (!supabaseClient) {
+        if (!silent) showToast('ยังไม่ได้เชื่อมต่อ Supabase');
+        return;
+      }
+      try {
+        const { data, error } = await supabaseClient
+          .from('site_data')
+          .select('data')
+          .eq('id', 'hydrxngea9_main')
+          .maybeSingle();
+        if (error) throw error;
+        if (data && data.data) {
+          state = {
+            ...structuredClone(DEFAULT_STATE),
+            ...data.data,
+            profile: {
+              ...structuredClone(DEFAULT_STATE.profile),
+              ...(data.data.profile || {}),
+              socials: {
+                ...structuredClone(DEFAULT_STATE.profile.socials),
+                ...((data.data.profile && data.data.profile.socials) || {})
+              }
+            }
+          };
+          saveState(false);
+          applyMusicSource();
+          renderCurrentPage(false);
+          if (!silent) showToast('ดึงข้อมูลล่าสุดจาก Supabase เรียบร้อยแล้ว');
+        } else if (!silent) {
+          showToast('ยังไม่มีข้อมูลบน Supabase');
+        }
+      } catch (err) {
+        console.error('pullFromSupabase error:', err);
+        if (!silent) showToast('ดึงข้อมูลไม่สำเร็จ: ' + (err.message || 'ตรวจสอบสิทธิ์ RLS'));
+      }
+    }
+
+    // =========================================================================
+    // 3. TOAST & MODAL HELPERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toastText');
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function openModal(titleHtml, bodyHtml) {
+      document.getElementById('modalTitle').innerHTML = titleHtml;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    window.closeModal = function () {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    };
+
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    });
+
+    // =========================================================================
+    // 4. AUTO-PLAY BACKGROUND MUSIC (IMAGEKIT .MOV)
+    // =========================================================================
+    const bgMedia = document.getElementById('bgMediaPlayer');
+    const unlockPill = document.getElementById('autoplayUnlockPill');
+    let isPlaying = false;
+    let firstInteractionBound = false;
+
+    function applyMusicSource() {
+      const target = (state.profile && state.profile.musicUrl) || DEFAULT_MUSIC_URL;
+      if (bgMedia.getAttribute('src') !== target) {
+        bgMedia.setAttribute('src', target);
+        bgMedia.load();
+      }
+    }
+
+    function updateMusicUI() {
+      const playIcon = document.getElementById('playPauseIcon');
+      const statusText = document.getElementById('musicStatusText');
+      const muteIcon = document.getElementById('muteIcon');
+      const disc = document.getElementById('musicDisc');
+
+      if (playIcon) playIcon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
+      if (statusText) statusText.textContent = isPlaying ? 'กำลังเล่นเพลง...' : 'แตะเพื่อเปิดเพลง';
+      if (muteIcon) muteIcon.setAttribute('data-lucide', bgMedia.muted ? 'volume-x' : 'volume-2');
+      if (disc) disc.classList.toggle('spin-playing', isPlaying);
+
+      if (isPlaying && unlockPill) {
+        unlockPill.classList.add('hidden');
+        unlockPill.classList.remove('flex');
+      }
+      lucide.createIcons();
+    }
+
+    async function tryStartMedia() {
+      try {
+        applyMusicSource();
+        bgMedia.volume = parseFloat(document.getElementById('volumeSlider').value || '0.6');
+        await bgMedia.play();
+        isPlaying = true;
+        updateMusicUI();
+      } catch {
+        isPlaying = false;
+        updateMusicUI();
+        if (unlockPill) {
+          unlockPill.classList.remove('hidden');
+          unlockPill.classList.add('flex');
+        }
+        bindFirstInteractionUnlock();
+      }
+    }
+
+    function bindFirstInteractionUnlock() {
+      if (firstInteractionBound) return;
+      firstInteractionBound = true;
+      const events = ['click', 'touchstart', 'pointerdown', 'keydown'];
+      const unlock = async () => {
+        if (isPlaying) {
+          cleanup();
+          return;
+        }
+        try {
+          await bgMedia.play();
+          isPlaying = true;
+          updateMusicUI();
+          cleanup();
+        } catch {
+          // Wait for next user interaction
+        }
+      };
+      const cleanup = () => events.forEach(ev => window.removeEventListener(ev, unlock));
+      events.forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
+    }
+
+    unlockPill.addEventListener('click', () => tryStartMedia());
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      if (bgMedia.paused) tryStartMedia();
+      else {
+        bgMedia.pause();
+        isPlaying = false;
+        updateMusicUI();
+      }
+    });
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      bgMedia.muted = !bgMedia.muted;
+      updateMusicUI();
+    });
+    document.getElementById('volumeSlider').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      bgMedia.volume = val;
+      if (val > 0 && bgMedia.muted) bgMedia.muted = false;
+      updateMusicUI();
+    });
+
+    // =========================================================================
+    // 5. SPIRAL BINDING & PAGE RENDERERS
+    // =========================================================================
+    function renderSpiralColumn(count = 14) {
+      let rings = '';
+      for (let i = 0; i < count; i++) {
+        rings += `<div class="spiral-ring"><span class="spiral-wire"></span></div>`;
+      }
+      return `<div class="hidden md:flex spiral-column flex-col justify-evenly py-4 shrink-0 border-x border-pastelBlue-200/70">${rings}</div>`;
+    }
+
+    function renderPage1() {
+      const prof = state.profile || DEFAULT_STATE.profile;
+      const soc = prof.socials || DEFAULT_STATE.profile.socials;
+      const completed = state.novels.filter(n => n.status === 'จบแล้ว');
+      const quickSchedules = state.schedules.slice(0, 4);
+
+      return `
+      <div class="flex flex-col md:flex-row min-h-[620px]">
+        <!-- Left Page: Profile & Socials -->
+        <section class="flex-1 paper-surface p-6 sm:p-8 spread-shadow-left relative flex flex-col justify-between">
+          <div class="absolute top-3 right-3 hidden sm:block rotate-6 opacity-90">${STICKERS.bow}</div>
+          <div class="absolute bottom-3 left-3 hidden sm:block -rotate-6 opacity-90">${STICKERS.bunny}</div>
+
+          <div class="relative z-10">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pastelBlue-100 border border-pastelBlue-200 text-pastelBlue-700 text-[11px] font-semibold mb-4">
+              <i data-lucide="feather" class="w-3.5 h-3.5"></i> Writer Profile
+            </div>
+
+            <div class="flex flex-col items-center text-center mb-6">
+              <div class="w-28 h-28 rounded-full p-1.5 bg-gradient-to-br from-pastelBlue-300 via-white to-pastelPink-200 shadow-md mb-3 relative">
+                <img
+                  src="${escapeHtml(convertDriveUrl(prof.avatar))}"
+                  onerror="this.src='https://placehold.co/240x240/e6f2ff/344256?text=H.9'"
+                  alt="${escapeHtml(prof.penName)}"
+                  class="w-full h-full rounded-full object-cover border-2 border-white"
+                />
+                <span class="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-pastelPink-200 border-2 border-white flex items-center justify-center text-pink-700 shadow-sm">
+                  <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-wide text-ink">${escapeHtml(prof.penName)}</h1>
+              <p class="text-xs sm:text-sm italic text-pastelBlue-600 font-medium mt-1">${escapeHtml(prof.tagline)}</p>
+              <div class="mt-3 max-w-sm bg-white/85 border border-dashed border-pastelBlue-300 rounded-2xl px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed shadow-sm">
+                “${escapeHtml(prof.bio)}”
+              </div>
+            </div>
+
+            <div class="space-y-2 max-w-sm mx-auto">
+              <div class="text-[11px] font-semibold text-inkSoft uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                <i data-lucide="send" class="w-3.5 h-3.5 text-pastelBlue-500"></i> ช่องทางการติดต่อ
+              </div>
+              <a href="${escapeHtml(soc.instagram)}" target="_blank" rel="noopener" class="flex items-center justify-between px-4 py-2 rounded-2xl bg-white hover:bg-pastelPink-50 border border-pastelBlue-200 transition text-sm font-medium shadow-sm">
+                <span class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-full bg-pastelPink-100 text-pink-600 flex items-center justify-center"><i data-lucide="instagram" class="w-4 h-4"></i></span>Instagram</span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-inkSoft"></i>
+              </a>
+              <a href="${escapeHtml(soc.readawrite)}" target="_blank" rel="noopener" class="flex items-center justify-between px-4 py-2 rounded-2xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-200 transition text-sm font-medium shadow-sm">
+                <span class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-full bg-pastelBlue-100 text-pastelBlue-600 flex items-center justify-center"><i data-lucide="book-open-text" class="w-4 h-4"></i></span>ReadAWrite</span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-inkSoft"></i>
+              </a>
+              <a href="${escapeHtml(soc.tiktok)}" target="_blank" rel="noopener" class="flex items-center justify-between px-4 py-2 rounded-2xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-200 transition text-sm font-medium shadow-sm">
+                <span class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-full bg-pastelBlue-100 text-ink flex items-center justify-center"><i data-lucide="music-2" class="w-4 h-4"></i></span>TikTok</span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-inkSoft"></i>
+              </a>
+              <div class="grid grid-cols-2 gap-2">
+                <a href="${escapeHtml(soc.x)}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-200 text-sm font-medium shadow-sm">
+                  <i data-lucide="at-sign" class="w-4 h-4 text-pastelBlue-500"></i> X
+                </a>
+                <a href="${escapeHtml(soc.facebook)}" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-200 text-sm font-medium shadow-sm">
+                  <i data-lucide="message-circle" class="w-4 h-4 text-pastelBlue-500"></i> Facebook
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        ${renderSpiralColumn(14)}
+
+        <!-- Right Page: Quick Schedule & Completed Works -->
+        <section class="flex-1 paper-surface p-6 sm:p-8 spread-shadow-right relative flex flex-col gap-5">
+          <div class="absolute bottom-3 right-3 hidden sm:block opacity-90">${STICKERS.vinyl}</div>
+
+          <!-- Quick Update Schedule -->
+          <div class="bg-white/90 rounded-3xl border border-pastelBlue-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-sm font-bold text-ink flex items-center gap-2">
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-pastelBlue-500"></i> ตารางอัปฟิคย่อ
+              </h2>
+              <div class="flex items-center gap-1.5">
+                <a href="${escapeHtml(prof.sheetUrl || '#')}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-pastelBlue-100 hover:bg-pastelBlue-200 text-pastelBlue-700 text-[10px] font-semibold inline-flex items-center gap-1 transition">
+                  <i data-lucide="sheet" class="w-3 h-3"></i> Google Sheet
+                </a>
+                <button type="button" onclick="goToPage(4)" class="px-2.5 py-1 rounded-full bg-pastelPink-100 hover:bg-pastelPink-200 text-pink-700 text-[10px] font-semibold transition">
+                  ดูทั้งหมด
+                </button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${quickSchedules.map(s => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-pastelBlue-50/60 border border-pastelBlue-100 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-ink truncate">${escapeHtml(s.title)}</div>
+                    <div class="text-[10px] text-inkSoft">${escapeHtml(s.day)}</div>
+                  </div>
+                  ${statusBadge(s.status)}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Featured Completed Works -->
+          <div class="bg-white/90 rounded-3xl border border-pastelBlue-200 p-4 shadow-sm flex-1 relative z-10">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-ink flex items-center gap-2">
+                <i data-lucide="bookmark-check" class="w-4 h-4 text-emerald-500"></i> ผลงานที่จบแล้ว
+              </h2>
+              <button type="button" onclick="goToPage(1)" class="text-[11px] font-semibold text-pastelBlue-600 hover:underline">
+                ไปหน้าผลงานทั้งหมด
+              </button>
+            </div>
+            ${completed.length === 0
+              ? `<div class="text-xs text-inkSoft text-center py-8">ยังไม่มีผลงานที่จบแล้ว</div>`
+              : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  ${completed.map(n => `
+                    <a href="${escapeHtml(n.link)}" target="_blank" rel="noopener" class="group rounded-2xl border border-pastelBlue-100 bg-cream overflow-hidden hover:shadow-md transition">
+                      <div class="aspect-[4/3] bg-pastelBlue-50 overflow-hidden">
+                        <img
+                          src="${escapeHtml(convertDriveUrl(n.cover))}"
+                          onerror="this.src='https://placehold.co/320x240/e6f2ff/344256?text=Cover'"
+                          alt="${escapeHtml(n.title)}"
+                          class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        />
+                      </div>
+                      <div class="p-2.5">
+                        <div class="text-xs font-bold text-ink truncate">${escapeHtml(n.title)}</div>
+                        <div class="text-[10px] text-inkSoft truncate mt-0.5">${escapeHtml(n.pairing)}</div>
+                      </div>
+                    </a>
+                  `).join('')}
+                </div>`
+            }
+          </div>
+        </section>
+      </div>`;
+    }
+
+    function renderPage2() {
+      const filters = ['ทั้งหมด', 'Coming soon', 'เปิดเรื่องแล้ว', 'กำลังอัป', 'จบแล้ว'];
+      const filtered = novelFilter === 'ทั้งหมด'
+        ? state.novels
+        : state.novels.filter(n => n.status === novelFilter);
+
+      return `
+      <div class="paper-surface p-5 sm:p-8 min-h-[620px] relative">
+        <div class="absolute top-3 right-4 hidden sm:block opacity-85">${STICKERS.cake}</div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 relative z-10">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
+              <i data-lucide="book-open" class="w-5 h-5 text-pastelBlue-500"></i> ผลงานทั้งหมด
+            </h2>
+            <p class="text-xs text-inkSoft mt-0.5">รวมนิยายทุกเรื่องของ HYDRXNGEA.9 รองรับรูปปกจากลิงก์ Google Drive</p>
+          </div>
+          <button type="button" onclick="openNovelModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white text-xs font-semibold shadow-sm transition self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มนิยายใหม่
+          </button>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div class="flex flex-wrap gap-1.5 mb-5">
+          ${filters.map(f => `
+            <button type="button" onclick="setNovelFilter('${f}')" class="px-3 py-1 rounded-full text-xs font-semibold border transition ${novelFilter === f ? 'bg-pastelBlue-500 text-white border-pastelBlue-500' : 'bg-white text-inkSoft border-pastelBlue-200 hover:bg-pastelBlue-50'}">
+              ${f}
+            </button>
+          `).join('')}
+        </div>
+
+        ${filtered.length === 0
+          ? `<div class="bg-white/80 rounded-3xl border border-dashed border-pastelBlue-300 p-10 text-center text-sm text-inkSoft">ยังไม่มีนิยายในหมวดนี้</div>`
+          : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${filtered.map(n => `
+                <article class="bg-white/95 rounded-3xl border border-pastelBlue-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
+                  <div class="aspect-[4/3] w-full overflow-hidden bg-pastelBlue-50 relative">
+                    <img
+                      src="${escapeHtml(convertDriveUrl(n.cover))}"
+                      onerror="this.src='https://placehold.co/400x300/cfe5ff/344256?text=Cover'"
+                      alt="${escapeHtml(n.title)}"
+                      class="w-full h-full object-cover"
+                    />
+                    <div class="absolute top-2.5 left-2.5">${statusBadge(n.status)}</div>
+                  </div>
+                  <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <h3 class="text-sm font-bold text-ink leading-snug">${escapeHtml(n.title)}</h3>
+                      <div class="text-[11px] font-medium text-pastelBlue-600 mt-0.5">${escapeHtml(n.pairing)}</div>
+                      <p class="text-xs text-inkSoft mt-2 line-clamp-3 leading-relaxed">${escapeHtml(n.synopsis)}</p>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-pastelBlue-100">
+                      <a href="${escapeHtml(n.link)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-pastelBlue-600 hover:text-pastelBlue-700">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> อ่านฟิค
+                      </a>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="openNovelModal('${n.id}')" title="แก้ไข" class="p-1.5 rounded-full bg-pastelBlue-50 hover:bg-pastelBlue-100 text-pastelBlue-600 transition">
+                          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="deleteNovel('${n.id}')" title="ลบ" class="p-1.5 rounded-full bg-pastelPink-50 hover:bg-pastelPink-100 text-pink-600 transition">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              `).join('')}
+            </div>`
+        }
+      </div>`;
+    }
+
+    function renderPage3() {
+      const ranked = [...state.novels].sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+      return `
+      <div class="flex flex-col md:flex-row min-h-[620px]">
+        <!-- Left Spread: Ranking & Live Vote -->
+        <section class="flex-1 paper-surface p-5 sm:p-8 spread-shadow-left relative">
+          <div class="absolute top-3 right-3 hidden sm:block opacity-85">${STICKERS.heart}</div>
+
+          <div class="flex items-center justify-between gap-2 mb-4 relative z-10">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-ink flex items-center gap-2">
+                <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i> แรงค์จัดอันดับ &amp; โหวตฟิค
+              </h2>
+              <p class="text-xs text-inkSoft">กดโหวตเรื่องโปรดหรือเพิ่มเรื่องใหม่เข้าบอร์ดได้ทันที</p>
+            </div>
+            <button type="button" onclick="openNovelModal()" class="px-3 py-1.5 rounded-full bg-pastelBlue-100 hover:bg-pastelBlue-200 text-pastelBlue-700 text-xs font-semibold inline-flex items-center gap-1 shrink-0">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มฟิค
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            ${ranked.map((n, idx) => `
+              <div class="flex items-center justify-between gap-3 bg-white/95 p-3 rounded-2xl border border-pastelBlue-200 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${idx === 0 ? 'bg-amber-100 text-amber-700' : idx === 1 ? 'bg-slate-200 text-slate-700' : idx === 2 ? 'bg-orange-100 text-orange-700' : 'bg-pastelBlue-50 text-pastelBlue-600'}">
+                    ${idx + 1}
+                  </span>
+                  <img
+                    src="${escapeHtml(convertDriveUrl(n.cover))}"
+                    onerror="this.src='https://placehold.co/96x96/e6f2ff/344256?text=Fic'"
+                    class="w-11 h-11 rounded-xl object-cover border border-pastelBlue-100 shrink-0"
+                    alt=""
+                  />
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtml(n.title)}</div>
+                    <div class="flex items-center gap-1.5 mt-0.5">${statusBadge(n.status)}</div>
+                  </div>
+                </div>
+                <button type="button" onclick="voteNovel('${n.id}')" class="px-3 py-1.5 rounded-full bg-pastelPink-100 hover:bg-pastelPink-200 border border-pastelPink-200 text-pink-700 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition">
+                  <i data-lucide="heart" class="w-3.5 h-3.5"></i> <span>${n.votes || 0}</span>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        ${renderSpiralColumn(14)}
+
+        <!-- Right Spread: Events & Reader Reviews -->
+        <section class="flex-1 paper-surface p-5 sm:p-8 spread-shadow-right flex flex-col gap-5">
+          <!-- Events -->
+          <div class="bg-white/95 rounded-3xl border border-pastelBlue-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-ink flex items-center gap-2">
+                <i data-lucide="megaphone" class="w-4 h-4 text-pastelBlue-500"></i> กิจกรรมต่างๆ
+              </h3>
+              <button type="button" onclick="openEventModal()" class="text-[11px] font-semibold text-pastelBlue-600 hover:underline inline-flex items-center gap-1">
+                <i data-lucide="plus" class="w-3 h-3"></i> เพิ่มกิจกรรม
+              </button>
+            </div>
+            <div class="space-y-2">
+              ${state.events.map(ev => `
+                <div class="p-3 rounded-2xl bg-pastelBlue-50/70 border border-pastelBlue-100 text-xs">
+                  <div class="font-bold text-ink">${escapeHtml(ev.title)}</div>
+                  <div class="text-[10px] text-pastelBlue-600 font-semibold mt-0.5">${escapeHtml(ev.date)}</div>
+                  <p class="text-inkSoft mt-1">${escapeHtml(ev.detail)}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Reader Reviews -->
+          <div class="bg-white/95 rounded-3xl border border-pastelBlue-200 p-4 shadow-sm flex-1 flex flex-col">
+            <h3 class="text-sm font-bold text-ink flex items-center gap-2 mb-3">
+              <i data-lucide="message-square-heart" class="w-4 h-4 text-pink-500"></i> รีวิวจากรีดเดอร์
+            </h3>
+            <form onsubmit="submitReview(event)" class="space-y-2 mb-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="revName" required placeholder="ชื่อของคุณ" class="px-3 py-1.5 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200 text-xs focus:outline-none" />
+                <input id="revNovel" required placeholder="ชื่อเรื่องที่รีวิว" class="px-3 py-1.5 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200 text-xs focus:outline-none" />
+              </div>
+              <textarea id="revText" required rows="2" placeholder="เขียนความประทับใจถึงไรท์เตอร์..." class="w-full px-3 py-1.5 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200 text-xs focus:outline-none"></textarea>
+              <button type="submit" class="w-full py-2 rounded-xl bg-pastelPink-200 hover:bg-pastelPink-300 text-ink text-xs font-semibold transition">ส่งรีวิว</button>
+            </form>
+            <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              ${state.reviews.map(r => `
+                <div class="p-3 rounded-2xl bg-cream border border-pastelBlue-100 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-ink">${escapeHtml(r.name)}</span>
+                    <span class="text-[10px] text-pastelBlue-600 font-medium">${escapeHtml(r.novelTitle)}</span>
+                  </div>
+                  <p class="text-inkSoft mt-1 leading-relaxed">${escapeHtml(r.text)}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+      </div>`;
+    }
+
+    function renderPage4() {
+      return `
+      <div class="paper-surface p-5 sm:p-8 min-h-[620px] relative">
+        <div class="absolute bottom-3 right-4 hidden sm:block opacity-90">${STICKERS.piano}</div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 relative z-10">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-5 h-5 text-pink-500"></i> ป้ายยาฟิคไรท์เตอร์ท่านอื่น
+            </h2>
+            <p class="text-xs text-inkSoft mt-0.5">รวมเรื่องโปรดที่ HYDRXNGEA.9 อยากแนะนำให้ไปตามอ่าน</p>
+          </div>
+          <button type="button" onclick="openRecModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pastelPink-200 hover:bg-pastelPink-300 text-ink text-xs font-semibold shadow-sm transition self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มฟิคป้ายยา
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 relative z-10">
+          ${state.recommendations.map(rec => `
+            <article class="bg-white/95 rounded-3xl border border-pastelBlue-200 p-4 shadow-sm hover:shadow-md transition flex gap-4">
+              <img
+                src="${escapeHtml(convertDriveUrl(rec.cover))}"
+                onerror="this.src='https://placehold.co/240x320/e6f2ff/344256?text=Fic'"
+                alt="${escapeHtml(rec.title)}"
+                class="w-24 sm:w-28 h-36 rounded-2xl object-cover border border-pastelBlue-100 shrink-0 bg-pastelBlue-50"
+              />
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div>
+                  <h3 class="text-sm font-bold text-ink leading-snug">${escapeHtml(rec.title)}</h3>
+                  <div class="text-[11px] font-medium text-pastelBlue-600 mt-0.5">โดย ${escapeHtml(rec.author)}</div>
+                  <p class="text-xs text-inkSoft mt-2 leading-relaxed">${escapeHtml(rec.review)}</p>
+                </div>
+                <div class="flex items-center justify-between pt-2 mt-2 border-t border-pastelBlue-100">
+                  <a href="${escapeHtml(rec.link)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-semibold text-pastelBlue-600 hover:underline">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ไปอ่านเรื่องนี้
+                  </a>
+                  <button type="button" onclick="deleteRec('${rec.id}')" title="ลบ" class="p-1.5 rounded-full bg-pastelPink-50 hover:bg-pastelPink-100 text-pink-600 transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+
+    function renderPage5() {
+      const sheetUrl = (state.profile && state.profile.sheetUrl) || '#';
+      return `
+      <div class="paper-surface p-5 sm:p-8 min-h-[620px] relative">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
+              <i data-lucide="calendar-clock" class="w-5 h-5 text-pastelBlue-500"></i> ตารางอัปฟิค &amp; สถานะเรื่อง
+            </h2>
+            <p class="text-xs text-inkSoft mt-0.5">เช็คคิวอัปเดตล่าสุดได้ทั้งบนหน้านี้และลิงก์ Google Sheet</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="${escapeHtml(sheetUrl)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold transition">
+              <i data-lucide="sheet" class="w-4 h-4"></i> เปิด Google Sheet
+            </a>
+            <button type="button" onclick="openScheduleModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มคิวอัปฟิค
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white/95 rounded-3xl border border-pastelBlue-200 overflow-hidden shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-pastelBlue-100/80 text-ink border-b border-pastelBlue-200">
+                  <th class="px-4 py-3 font-semibold">ชื่อเรื่อง</th>
+                  <th class="px-4 py-3 font-semibold">วัน / เวลาอัปเดต</th>
+                  <th class="px-4 py-3 font-semibold">สถานะ</th>
+                  <th class="px-4 py-3 font-semibold text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-pastelBlue-100">
+                ${state.schedules.map(s => `
+                  <tr class="hover:bg-pastelBlue-50/40 transition">
+                    <td class="px-4 py-3 font-semibold text-ink">${escapeHtml(s.title)}</td>
+                    <td class="px-4 py-3 text-inkSoft">${escapeHtml(s.day)}</td>
+                    <td class="px-4 py-3">${statusBadge(s.status)}</td>
+                    <td class="px-4 py-3 text-right">
+                      <button type="button" onclick="deleteSchedule('${s.id}')" title="ลบคิว" class="p-1.5 rounded-full bg-pastelPink-50 hover:bg-pastelPink-100 text-pink-600 transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderCurrentPage(animate = false, direction = 'next') {
+      const container = document.getElementById('bookSpread');
+      const pages = [renderPage1, renderPage2, renderPage3, renderPage4, renderPage5];
+
+      const applyContent = () => {
+        container.innerHTML = pages[currentPage]();
+        document.getElementById('pageIndicator').textContent = currentPage + 1;
+        document.getElementById('prevPageBtn').disabled = currentPage === 0;
+        document.getElementById('nextPageBtn').disabled = currentPage === 4;
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const idx = Number(btn.getAttribute('data-nav'));
+          if (idx === currentPage) {
+            btn.className = 'nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 bg-pastelBlue-500 text-white shadow-sm';
+          } else {
+            btn.className = 'nav-tab whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 bg-pastelBlue-50/80 text-inkSoft hover:bg-pastelBlue-100 hover:text-ink';
+          }
+        });
+        lucide.createIcons();
+      };
+
+      if (!animate) {
+        applyContent();
+        return;
+      }
+
+      if (isFlipping) return;
+      isFlipping = true;
+      container.classList.add(direction === 'next' ? 'flip-out-next' : 'flip-out-prev');
+      setTimeout(() => {
+        container.classList.remove('flip-out-next', 'flip-out-prev');
+        applyContent();
+        container.classList.add(direction === 'next' ? 'flip-in-next' : 'flip-in-prev');
+        setTimeout(() => {
+          container.classList.remove('flip-in-next', 'flip-in-prev');
+          isFlipping = false;
+        }, 500);
+      }, 260);
+    }
+
+    window.goToPage = function (idx) {
+      if (idx === currentPage || idx < 0 || idx > 4) return;
+      const dir = idx > currentPage ? 'next' : 'prev';
+      currentPage = idx;
+      renderCurrentPage(true, dir);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.nextPage = () => goToPage(currentPage + 1);
+    window.prevPage = () => goToPage(currentPage - 1);
+    window.setNovelFilter = (f) => {
+      novelFilter = f;
+      renderCurrentPage(false);
+    };
+
+    // =========================================================================
+    // 6. CRUD ACTIONS (NOVELS, SCHEDULE, RANK/VOTE, EVENTS, REVIEWS, RECS)
+    // =========================================================================
+    window.openNovelModal = function (id = '') {
+      const existing = id ? state.novels.find(n => n.id === id) : null;
+      openModal(
+        `<i data-lucide="book-plus" class="w-5 h-5 text-pastelBlue-500"></i> ${existing ? 'แก้ไขนิยาย' : 'เพิ่มนิยายใหม่'}`,
+        `<form onsubmit="saveNovelForm(event, '${existing ? existing.id : ''}')" class="space-y-3 text-xs">
+          <div>
+            <label class="font-semibold block mb-1">ชื่อเรื่อง</label>
+            <input id="nvTitle" required value="${escapeHtml(existing ? existing.title : '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="font-semibold block mb-1">แนวเรื่อง / คู่ชิป</label>
+              <input id="nvPairing" value="${escapeHtml(existing ? existing.pairing : '')}" placeholder="เช่น Feel Good / Drama" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none" />
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">สถานะ</label>
+              <select id="nvStatus" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none">
+                ${['Coming soon', 'เปิดเรื่องแล้ว', 'กำลังอัป', 'จบแล้ว'].map(st => `<option value="${st}" ${existing && existing.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">ลิงก์รูปปก (รองรับลิงก์แชร์ Google Drive)</label>
+            <input id="nvCover" value="${escapeHtml(existing ? existing.cover : '')}" placeholder="https://drive.google.com/file/d/..." class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none" />
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">เรื่องย่อ</label>
+            <textarea id="nvSynopsis" rows="3" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none">${escapeHtml(existing ? existing.synopsis : '')}</textarea>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">ลิงก์อ่านฟิค</label>
+            <input id="nvLink" value="${escapeHtml(existing ? existing.link : 'https://www.readawrite.com/')}" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200 focus:outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white font-semibold transition">บันทึกนิยาย</button>
+        </form>`
+      );
+    };
+
+    window.saveNovelForm = function (e, id) {
+      e.preventDefault();
+      const payload = {
+        id: id || 'n_' + Date.now(),
+        title: document.getElementById('nvTitle').value.trim(),
+        pairing: document.getElementById('nvPairing').value.trim() || 'Fanfic',
+        status: document.getElementById('nvStatus').value,
+        cover: convertDriveUrl(document.getElementById('nvCover').value.trim()),
+        synopsis: document.getElementById('nvSynopsis').value.trim(),
+        link: document.getElementById('nvLink').value.trim() || '#',
+        votes: id ? ((state.novels.find(n => n.id === id) || {}).votes || 0) : 0
+      };
+      if (id) {
+        const idx = state.novels.findIndex(n => n.id === id);
+        if (idx >= 0) state.novels[idx] = payload;
+      } else {
+        state.novels.unshift(payload);
+      }
+      saveState();
+      closeModal();
+      renderCurrentPage(false);
+      showToast('บันทึกนิยายเรียบร้อยแล้ว');
+    };
+
+    window.deleteNovel = function (id) {
+      state.novels = state.novels.filter(n => n.id !== id);
+      saveState();
+      renderCurrentPage(false);
+      showToast('ลบนิยายเรียบร้อยแล้ว');
+    };
+
+    window.voteNovel = function (id) {
+      const target = state.novels.find(n => n.id === id);
+      if (!target) return;
+      target.votes = (target.votes || 0) + 1;
+      saveState();
+      renderCurrentPage(false);
+      showToast(`โหวตให้ "${target.title}" แล้ว`);
+    };
+
+    window.openScheduleModal = function () {
+      openModal(
+        `<i data-lucide="calendar-plus" class="w-5 h-5 text-pastelBlue-500"></i> เพิ่มคิวอัปฟิค`,
+        `<form onsubmit="saveScheduleForm(event)" class="space-y-3 text-xs">
+          <div><label class="font-semibold block mb-1">ชื่อเรื่อง</label><input id="scTitle" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">วัน / เวลาอัปเดต</label><input id="scDay" required placeholder="เช่น ทุกวันเสาร์ 20:00 น." class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div>
+            <label class="font-semibold block mb-1">สถานะ</label>
+            <select id="scStatus" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200">
+              ${['Coming soon', 'เปิดเรื่องแล้ว', 'กำลังอัป', 'จบแล้ว'].map(st => `<option value="${st}">${st}</option>`).join('')}
+            </select>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-pastelBlue-500 text-white font-semibold">บันทึกคิวอัปฟิค</button>
+        </form>`
+      );
+    };
+
+    window.saveScheduleForm = function (e) {
+      e.preventDefault();
+      state.schedules.unshift({
+        id: 's_' + Date.now(),
+        title: document.getElementById('scTitle').value.trim(),
+        day: document.getElementById('scDay').value.trim(),
+        status: document.getElementById('scStatus').value
+      });
+      saveState();
+      closeModal();
+      renderCurrentPage(false);
+      showToast('เพิ่มคิวอัปฟิคเรียบร้อยแล้ว');
+    };
+
+    window.deleteSchedule = function (id) {
+      state.schedules = state.schedules.filter(s => s.id !== id);
+      saveState();
+      renderCurrentPage(false);
+      showToast('ลบคิวอัปฟิคแล้ว');
+    };
+
+    window.openEventModal = function () {
+      openModal(
+        `<i data-lucide="megaphone" class="w-5 h-5 text-pastelBlue-500"></i> เพิ่มกิจกรรมใหม่`,
+        `<form onsubmit="saveEventForm(event)" class="space-y-3 text-xs">
+          <div><label class="font-semibold block mb-1">ชื่อกิจกรรม</label><input id="evTitle" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">วันที่ / ช่วงเวลา</label><input id="evDate" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">รายละเอียด</label><textarea id="evDetail" rows="3" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200"></textarea></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-pastelBlue-500 text-white font-semibold">บันทึกกิจกรรม</button>
+        </form>`
+      );
+    };
+
+    window.saveEventForm = function (e) {
+      e.preventDefault();
+      state.events.unshift({
+        id: 'e_' + Date.now(),
+        title: document.getElementById('evTitle').value.trim(),
+        date: document.getElementById('evDate').value.trim(),
+        detail: document.getElementById('evDetail').value.trim()
+      });
+      saveState();
+      closeModal();
+      renderCurrentPage(false);
+      showToast('เพิ่มกิจกรรมเรียบร้อยแล้ว');
+    };
+
+    window.submitReview = function (e) {
+      e.preventDefault();
+      state.reviews.unshift({
+        id: 'r_' + Date.now(),
+        name: document.getElementById('revName').value.trim(),
+        novelTitle: document.getElementById('revNovel').value.trim(),
+        text: document.getElementById('revText').value.trim()
+      });
+      saveState();
+      renderCurrentPage(false);
+      showToast('ส่งรีวิวเรียบร้อยแล้ว ขอบคุณค่ะ');
+    };
+
+    window.openRecModal = function () {
+      openModal(
+        `<i data-lucide="sparkles" class="w-5 h-5 text-pink-500"></i> เพิ่มฟิคป้ายยา`,
+        `<form onsubmit="saveRecForm(event)" class="space-y-3 text-xs">
+          <div><label class="font-semibold block mb-1">ชื่อเรื่อง</label><input id="recTitle" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">นามปากกาไรท์เตอร์</label><input id="recAuthor" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">ลิงก์รูปปก (รองรับ Google Drive)</label><input id="recCover" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">รีวิวสั้นๆ</label><textarea id="recReview" rows="2" required class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200"></textarea></div>
+          <div><label class="font-semibold block mb-1">ลิงก์อ่านฟิค</label><input id="recLink" value="https://www.readawrite.com/" class="w-full px-3 py-2 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-pastelPink-200 hover:bg-pastelPink-300 text-ink font-semibold">บันทึกป้ายยาฟิค</button>
+        </form>`
+      );
+    };
+
+    window.saveRecForm = function (e) {
+      e.preventDefault();
+      state.recommendations.unshift({
+        id: 'rec_' + Date.now(),
+        title: document.getElementById('recTitle').value.trim(),
+        author: document.getElementById('recAuthor').value.trim(),
+        cover: convertDriveUrl(document.getElementById('recCover').value.trim()),
+        review: document.getElementById('recReview').value.trim(),
+        link: document.getElementById('recLink').value.trim() || '#'
+      });
+      saveState();
+      closeModal();
+      renderCurrentPage(false);
+      showToast('เพิ่มรายการป้ายยาแล้ว');
+    };
+
+    window.deleteRec = function (id) {
+      state.recommendations = state.recommendations.filter(r => r.id !== id);
+      saveState();
+      renderCurrentPage(false);
+      showToast('ลบรายการป้ายยาแล้ว');
+    };
+
+    // =========================================================================
+    // 7. ADMIN LOGIN & 6-TAB DASHBOARD (หลังบ้าน)
+    // =========================================================================
+    window.openAdminEntry = function () {
+      if (isAdminAuthenticated) openAdminDashboard();
+      else openAdminLoginModal();
+    };
+
+    function openAdminLoginModal() {
+      const cfg = getSupabaseConfig();
+      const connected = !!supabaseClient;
+      const sqlSnippet = `create table if not exists public.site_data (\n  id text primary key,\n  data jsonb not null,\n  updated_at timestamptz default now()\n);\nalter table public.site_data enable row level security;\ncreate policy "Public read" on public.site_data for select using (true);\ncreate policy "Auth write" on public.site_data for all using (auth.role() = 'authenticated');`;
+
+      openModal(
+        `<i data-lucide="shield" class="w-5 h-5 text-pastelBlue-500"></i> เข้าสู่ระบบหลังบ้าน (Admin)`,
+        `<div class="space-y-4 text-xs">
+          <div class="flex items-center justify-between px-3 py-2 rounded-2xl border ${connected ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-pastelBlue-50 border-pastelBlue-200 text-inkSoft'}">
+            <span class="flex items-center gap-1.5 font-semibold">
+              <i data-lucide="${connected ? 'cloud' : 'hard-drive'}" class="w-4 h-4"></i>
+              ${connected ? 'เชื่อมต่อ Supabase แล้ว' : 'โหมด Local (ยังไม่เชื่อมต่อ Supabase)'}
+            </span>
+          </div>
+
+          <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 rounded-2xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-300 text-ink font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="globe" class="w-4 h-4 text-pastelBlue-500"></i> เข้าสู่ระบบด้วย Google (Supabase OAuth)
+          </button>
+
+          <form onsubmit="handleEmailLogin(event)" class="bg-white/95 rounded-2xl border border-pastelBlue-200 p-3.5 space-y-2">
+            <div class="font-semibold text-ink">เข้าสู่ระบบด้วยอีเมล &amp; รหัสผ่าน (Supabase)</div>
+            <input id="adminEmail" type="email" required placeholder="admin@email.com" class="w-full px-3 py-2 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200" />
+            <input id="adminPassword" type="password" required placeholder="รหัสผ่าน" class="w-full px-3 py-2 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200" />
+            <button type="submit" class="w-full py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white font-semibold">เข้าสู่ระบบ</button>
+          </form>
+
+          <form onsubmit="handleLocalPasscode(event)" class="bg-pastelPink-50 rounded-2xl border border-pastelPink-200 p-3.5 space-y-2">
+            <div class="font-semibold text-pink-700">โหมด Local (ไม่ต้องต่อ Supabase)</div>
+            <div class="flex gap-2">
+              <input id="localPasscode" type="password" placeholder="รหัสผ่าน: hydrxngea9" class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-pastelPink-200" />
+              <button type="submit" class="px-4 py-1.5 rounded-xl bg-pastelPink-200 hover:bg-pastelPink-300 text-ink font-semibold">เข้าสู่ระบบ</button>
+            </div>
+          </form>
+
+          <details class="bg-white/90 rounded-2xl border border-pastelBlue-200 p-3">
+            <summary class="font-semibold text-ink cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="settings-2" class="w-3.5 h-3.5 text-pastelBlue-500"></i> ตั้งค่า Supabase (URL &amp; Anon Key)
+            </summary>
+            <form onsubmit="handleSaveSupabaseCfg(event)" class="space-y-2 mt-3">
+              <input id="supaUrlInput" type="url" value="${escapeHtml(cfg.url)}" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-1.5 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200" />
+              <input id="supaKeyInput" type="text" value="${escapeHtml(cfg.anonKey)}" placeholder="Supabase Anon Key" class="w-full px-3 py-1.5 rounded-xl bg-pastelBlue-50/60 border border-pastelBlue-200" />
+              <button type="submit" class="w-full py-1.5 rounded-xl bg-pastelBlue-500 text-white font-semibold">บันทึกการตั้งค่า Supabase</button>
+            </form>
+            <div class="mt-3 pt-2 border-t border-dashed border-pastelBlue-200">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-semibold text-inkSoft">SQL สร้างตาราง site_data:</span>
+                <button type="button" onclick="copySqlSnippet()" class="text-[10px] text-pastelBlue-600 font-semibold hover:underline">คัดลอก SQL</button>
+              </div>
+              <pre id="sqlSnippetPre" class="text-[10px] bg-slate-800 text-slate-100 p-2 rounded-xl overflow-x-auto">${escapeHtml(sqlSnippet)}</pre>
+            </div>
+          </details>
+        </div>`
+      );
+    }
+
+    window.copySqlSnippet = function () {
+      const txt = document.getElementById('sqlSnippetPre').textContent;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast('คัดลอกคำสั่ง SQL แล้ว');
+    };
+
+    window.handleSaveSupabaseCfg = function (e) {
+      e.preventDefault();
+      saveSupabaseConfig(document.getElementById('supaUrlInput').value, document.getElementById('supaKeyInput').value);
+      showToast('บันทึกการตั้งค่า Supabase แล้ว');
+      openAdminLoginModal();
+    };
+
+    window.signInWithGoogle = async function () {
+      if (!supabaseClient) {
+        showToast('กรุณาตั้งค่า Supabase URL และ Anon Key ก่อนนะคะ');
+        return;
+      }
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.href }
+      });
+      if (error) showToast('เข้าสู่ระบบด้วย Google ไม่สำเร็จ: ' + error.message);
+    };
+
+    window.handleEmailLogin = async function (e) {
+      e.preventDefault();
+      if (!supabaseClient) {
+        showToast('กรุณาตั้งค่า Supabase URL และ Anon Key ก่อนนะคะ');
+        return;
+      }
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: document.getElementById('adminEmail').value.trim(),
+        password: document.getElementById('adminPassword').value
+      });
+      if (error) {
+        showToast('เข้าสู่ระบบไม่สำเร็จ: ' + error.message);
+        return;
+      }
+      supabaseUser = data.user;
+      isAdminAuthenticated = true;
+      adminMode = 'supabase';
+      updateAdminBadge();
+      showToast('เข้าสู่ระบบแอดมินเรียบร้อยแล้ว');
+      openAdminDashboard();
+    };
+
+    window.handleLocalPasscode = function (e) {
+      e.preventDefault();
+      if (document.getElementById('localPasscode').value.trim() === LOCAL_ADMIN_PASS) {
+        isAdminAuthenticated = true;
+        adminMode = 'local';
+        updateAdminBadge();
+        showToast('เข้าสู่ระบบแอดมิน (Local Mode) เรียบร้อยแล้ว');
+        openAdminDashboard();
+      } else {
+        showToast('รหัสผ่านไม่ถูกต้อง (รหัสเริ่มต้น: hydrxngea9)');
+      }
+    };
+
+    window.adminLogout = async function () {
+      if (supabaseClient && adminMode === 'supabase') await supabaseClient.auth.signOut();
+      isAdminAuthenticated = false;
+      supabaseUser = null;
+      adminMode = 'local';
+      updateAdminBadge();
+      closeModal();
+      showToast('ออกจากระบบหลังบ้านแล้ว');
+    };
+
+    window.setAdminTab = function (tab) {
+      activeAdminTab = tab;
+      openAdminDashboard();
+    };
+
+    window.openAdminDashboard = function () {
+      const prof = state.profile || DEFAULT_STATE.profile;
+      const soc = prof.socials || DEFAULT_STATE.profile.socials;
+      const tabs = [
+        { id: 'profile', label: '1. โปรไฟล์ & ลิงก์', icon: 'user-cog' },
+        { id: 'novels', label: '2. ผลงานทั้งหมด', icon: 'book-open' },
+        { id: 'schedule', label: '3. ตารางอัปฟิค', icon: 'calendar-clock' },
+        { id: 'rank', label: '4. แรงค์/โหวต/กิจกรรม', icon: 'trophy' },
+        { id: 'recs', label: '5. ป้ายยาฟิค', icon: 'sparkles' },
+        { id: 'sync', label: '6. รีวิว & ซิงก์ข้อมูล', icon: 'cloud' }
+      ];
+
+      let bodyHtml = '';
+      if (activeAdminTab === 'profile') {
+        bodyHtml = `
+        <form onsubmit="saveAdminProfile(event)" class="space-y-2.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div><label class="font-semibold block mb-1">นามปากกา</label><input id="admPenName" value="${escapeHtml(prof.penName)}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+            <div><label class="font-semibold block mb-1">คำโปรยสั้น</label><input id="admTagline" value="${escapeHtml(prof.tagline)}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          </div>
+          <div><label class="font-semibold block mb-1">แนะนำตัว (Bio)</label><textarea id="admBio" rows="2" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200">${escapeHtml(prof.bio)}</textarea></div>
+          <div><label class="font-semibold block mb-1">รูปโปรไฟล์ (รองรับ Google Drive)</label><input id="admAvatar" value="${escapeHtml(prof.avatar)}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">ลิงก์เพลงพื้นหลัง (.mov / .mp3)</label><input id="admMusic" value="${escapeHtml(prof.musicUrl || DEFAULT_MUSIC_URL)}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div><label class="font-semibold block mb-1">ลิงก์ Google Sheet ตารางอัปฟิค</label><input id="admSheet" value="${escapeHtml(prof.sheetUrl || '')}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-[10px] font-semibold">Instagram</label><input id="admIG" value="${escapeHtml(soc.instagram)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+            <div><label class="text-[10px] font-semibold">ReadAWrite</label><input id="admRAW" value="${escapeHtml(soc.readawrite)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+            <div><label class="text-[10px] font-semibold">TikTok</label><input id="admTT" value="${escapeHtml(soc.tiktok)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+            <div><label class="text-[10px] font-semibold">X</label><input id="admX" value="${escapeHtml(soc.x)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          </div>
+          <div><label class="text-[10px] font-semibold">Facebook</label><input id="admFB" value="${escapeHtml(soc.facebook)}" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-pastelBlue-200" /></div>
+          <button type="submit" class="w-full py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white font-semibold">บันทึกโปรไฟล์ &amp; ลิงก์</button>
+        </form>`;
+      } else if (activeAdminTab === 'novels') {
+        bodyHtml = `
+        <div class="space-y-2.5 text-xs">
+          <button type="button" onclick="openNovelModal()" class="w-full py-2 rounded-xl bg-pastelBlue-500 text-white font-semibold">+ เพิ่มนิยายใหม่ (รองรับรูป Google Drive)</button>
+          <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            ${state.novels.map(n => `
+              <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+                <div class="flex items-center gap-2 min-w-0">
+                  <img src="${escapeHtml(convertDriveUrl(n.cover))}" onerror="this.src='https://placehold.co/80x80/e6f2ff/344256?text=Fic'" class="w-9 h-9 rounded-lg object-cover shrink-0" alt="" />
+                  <div class="min-w-0">
+                    <div class="font-semibold text-ink truncate">${escapeHtml(n.title)}</div>
+                    <div class="text-[10px] text-inkSoft">${escapeHtml(n.status)}</div>
+                  </div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" onclick="openNovelModal('${n.id}')" class="p-1.5 rounded-lg bg-pastelBlue-100 text-pastelBlue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" onclick="deleteNovel('${n.id}'); openAdminDashboard();" class="p-1.5 rounded-lg bg-pastelPink-100 text-pink-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+      } else if (activeAdminTab === 'schedule') {
+        bodyHtml = `
+        <div class="space-y-2.5 text-xs">
+          <button type="button" onclick="openScheduleModal()" class="w-full py-2 rounded-xl bg-pastelBlue-500 text-white font-semibold">+ เพิ่มคิวอัปฟิค</button>
+          <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            ${state.schedules.map(s => `
+              <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+                <div class="min-w-0">
+                  <div class="font-semibold text-ink truncate">${escapeHtml(s.title)}</div>
+                  <div class="text-[10px] text-inkSoft">${escapeHtml(s.day)} | ${escapeHtml(s.status)}</div>
+                </div>
+                <button type="button" onclick="deleteSchedule('${s.id}'); openAdminDashboard();" class="p-1.5 rounded-lg bg-pastelPink-100 text-pink-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+      } else if (activeAdminTab === 'rank') {
+        bodyHtml = `
+        <div class="space-y-3 text-xs max-h-80 overflow-y-auto pr-1">
+          <div class="font-semibold text-ink">จัดการคะแนนโหวต</div>
+          ${state.novels.map(n => `
+            <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+              <span class="font-semibold truncate">${escapeHtml(n.title)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="number" min="0" value="${n.votes || 0}" onchange="setVotes('${n.id}', this.value)" class="w-16 px-2 py-1 rounded-lg border border-pastelBlue-200 text-center" />
+                <span class="text-[10px] text-inkSoft">โหวต</span>
+              </div>
+            </div>
+          `).join('')}
+          <div class="pt-2 border-t border-dashed border-pastelBlue-200 flex items-center justify-between">
+            <span class="font-semibold text-ink">จัดการกิจกรรม (${state.events.length})</span>
+            <button type="button" onclick="openEventModal()" class="text-[11px] text-pastelBlue-600 font-semibold">+ เพิ่มกิจกรรม</button>
+          </div>
+          ${state.events.map(ev => `
+            <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+              <div class="min-w-0">
+                <div class="font-semibold truncate">${escapeHtml(ev.title)}</div>
+                <div class="text-[10px] text-inkSoft">${escapeHtml(ev.date)}</div>
+              </div>
+              <button type="button" onclick="deleteEvent('${ev.id}')" class="p-1.5 rounded-lg bg-pastelPink-100 text-pink-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          `).join('')}
+        </div>`;
+      } else if (activeAdminTab === 'recs') {
+        bodyHtml = `
+        <div class="space-y-2.5 text-xs">
+          <button type="button" onclick="openRecModal()" class="w-full py-2 rounded-xl bg-pastelPink-200 text-ink font-semibold">+ เพิ่มฟิคป้ายยา (รองรับรูป Google Drive)</button>
+          <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            ${state.recommendations.map(rec => `
+              <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+                <div class="min-w-0">
+                  <div class="font-semibold text-ink truncate">${escapeHtml(rec.title)}</div>
+                  <div class="text-[10px] text-inkSoft">โดย ${escapeHtml(rec.author)}</div>
+                </div>
+                <button type="button" onclick="deleteRec('${rec.id}'); openAdminDashboard();" class="p-1.5 rounded-lg bg-pastelPink-100 text-pink-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+      } else if (activeAdminTab === 'sync') {
+        bodyHtml = `
+        <div class="space-y-3 text-xs">
+          <div class="font-semibold text-ink">จัดการรีวิว (${state.reviews.length})</div>
+          <div class="space-y-2 max-h-40 overflow-y-auto pr-1">
+            ${state.reviews.map(r => `
+              <div class="flex items-start justify-between gap-2 bg-white p-2.5 rounded-2xl border border-pastelBlue-200">
+                <div class="min-w-0">
+                  <div class="font-semibold">${escapeHtml(r.name)} <span class="text-[10px] text-pastelBlue-600">(${escapeHtml(r.novelTitle)})</span></div>
+                  <div class="text-[11px] text-inkSoft">${escapeHtml(r.text)}</div>
+                </div>
+                <button type="button" onclick="deleteReview('${r.id}')" class="p-1.5 rounded-lg bg-pastelPink-100 text-pink-600 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="p-3 rounded-2xl bg-pastelBlue-50 border border-pastelBlue-200">
+            <div class="font-semibold text-ink">สถานะ: ${adminMode === 'supabase' ? 'Connected to Supabase' : 'Local Mode'}</div>
+            <div class="text-[11px] text-inkSoft mt-0.5">${supabaseUser ? escapeHtml(supabaseUser.email || 'Google User') : 'ใช้งานผ่าน LocalStorage'}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="pushToSupabase(false)" class="py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-600 text-white font-semibold flex items-center justify-center gap-1.5"><i data-lucide="upload-cloud" class="w-4 h-4"></i> Push ขึ้น Supabase</button>
+            <button type="button" onclick="pullFromSupabase(false)" class="py-2 rounded-xl bg-white hover:bg-pastelBlue-50 border border-pastelBlue-300 text-ink font-semibold flex items-center justify-center gap-1.5"><i data-lucide="download-cloud" class="w-4 h-4"></i> Pull จาก Supabase</button>
+          </div>
+          <button type="button" onclick="adminLogout()" class="w-full py-2 rounded-xl bg-pastelPink-100 hover:bg-pastelPink-200 text-pink-700 font-semibold flex items-center justify-center gap-1.5"><i data-lucide="log-out" class="w-4 h-4"></i> ออกจากระบบแอดมิน</button>
+        </div>`;
+      }
+
+      openModal(
+        `<i data-lucide="shield-check" class="w-5 h-5 text-pastelBlue-500"></i> แดชบอร์ดหลังบ้าน (Admin)`,
+        `<div class="space-y-4">
+          <div class="flex flex-wrap gap-1.5 pb-2 border-b border-dashed border-pastelBlue-200">
+            ${tabs.map(t => `
+              <button type="button" onclick="setAdminTab('${t.id}')" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ${activeAdminTab === t.id ? 'bg-pastelBlue-500 text-white' : 'bg-pastelBlue-50 text-inkSoft hover:bg-pastelBlue-100'}">
+                <i data-lucide="${t.icon}" class="w-3 h-3"></i> ${t.label}
+              </button>
+            `).join('')}
+          </div>
+          ${bodyHtml}
+        </div>`
+      );
+    };
+
+    window.saveAdminProfile = function (e) {
+      e.preventDefault();
+      state.profile = {
+        penName: document.getElementById('admPenName').value.trim() || 'HYDRXNGEA.9',
+        tagline: document.getElementById('admTagline').value.trim(),
+        bio: document.getElementById('admBio').value.trim(),
+        avatar: convertDriveUrl(document.getElementById('admAvatar').value.trim()),
+        musicUrl: document.getElementById('admMusic').value.trim() || DEFAULT_MUSIC_URL,
+        sheetUrl: document.getElementById('admSheet').value.trim() || '#',
+        socials: {
+          instagram: document.getElementById('admIG').value.trim() || '#',
+          readawrite: document.getElementById('admRAW').value.trim() || '#',
+          tiktok: document.getElementById('admTT').value.trim() || '#',
+          x: document.getElementById('admX').value.trim() || '#',
+          facebook: document.getElementById('admFB').value.trim() || '#'
+        }
+      };
+      saveState();
+      applyMusicSource();
+      renderCurrentPage(false);
+      showToast('บันทึกโปรไฟล์และลิงก์เรียบร้อยแล้ว');
+    };
+
+    window.setVotes = function (id, val) {
+      const n = state.novels.find(x => x.id === id);
+      if (!n) return;
+      n.votes = Math.max(0, parseInt(val || '0', 10));
+      saveState();
+      renderCurrentPage(false);
+      showToast('อัปเดตคะแนนโหวตแล้ว');
+    };
+
+    window.deleteEvent = function (id) {
+      state.events = state.events.filter(ev => ev.id !== id);
+      saveState();
+      renderCurrentPage(false);
+      openAdminDashboard();
+      showToast('ลบกิจกรรมแล้ว');
+    };
+
+    window.deleteReview = function (id) {
+      state.reviews = state.reviews.filter(r => r.id !== id);
+      saveState();
+      renderCurrentPage(false);
+      openAdminDashboard();
+      showToast('ลบรีวิวเรียบร้อยแล้ว');
+    };
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCurrentPage(false);
+      lucide.createIcons();
+      initSupabase();
+      tryStartMedia();
+    });
+  </script>
+</body>
+</html>
